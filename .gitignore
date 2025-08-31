@@ -1,0 +1,27 @@
+# Python / Node
+__pycache__/
+*.pyc
+node_modules/
+dist/
+build/
+
+# Environments & secrets
+.env
+.env.*
+*.env
+*.key
+*.pem
+
+# OS/editor junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Python venvs
+.venv/
+venv/
+
+# Docker/cache
+*.log
+docker-data/

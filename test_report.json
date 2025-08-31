@@ -1,0 +1,19 @@
+{
+  "timestamp": "2025-08-28T15:57:38.799762",
+  "test_suite": "Pharma-Tamar Chatbot Testing System",
+  "results": {
+    "basic_tests": null,
+    "performance_tests": null,
+    "accuracy_tests": null,
+    "integration_tests": null,
+    "coverage_tests": null,
+    "parallel_tests": null
+  },
+  "summary": {
+    "total_tests": 0,
+    "passed": 0,
+    "failed": 0,
+    "skipped": 0,
+    "errors": 0
+  }
+}

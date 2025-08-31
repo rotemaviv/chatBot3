@@ -1,0 +1,100 @@
+# Cursor Project Rules — Pharma Tamar RAG + API LLM
+
+## Mission
+Build a reliable RAG system that answers with **high fidelity to our KB** using an **API LLM for generation**. Retrieval quality > model size. When evidence is missing, the assistant must say so.
+
+## Top Priorities
+1) Accuracy & grounding in our vector DB (Chroma/Qdrant).  
+2) Deterministic, testable retrieval (chunking, metadata, reranker).  
+3) Clean Docker & Compose DX (predictable dev runs on Windows too).  
+
+## Repo Map (authoritative)
+- /app
+  - /app/main.py                # FastAPI app (HTTP API)
+  - /app/rag/retriever.py       # top-k retrieval (embeddings + filters)
+  - /app/rag/reranker.py        # cross-encoder reranker (optional)
+  - /app/rag/prompt.py          # prompt templates (system/user)
+  - /app/rag/answers.py         # generate(), verify_and_cite()
+  - /app/ingest/ingest.py       # file/site ingestion -> vector db
+  - /app/utils/logging.py       # structured logging
+  - /app/utils/env.py           # config parsing & validation
+  - /app/crawl.py               # (optional) site crawler -> ingest
+- /docker
+  - Dockerfile.api              # base for api service (python:3.12-slim)
+  - Dockerfile.web              # frontend or nginx (no Python required)
+- /docs
+  - ARCHITECTURE.md             # system overview & contracts
+  - PROMPTS.md                  # prompt formats + guardrails
+- requirements.txt / pyproject.toml
+- docker-compose.yml
+- .env                          # never commit secrets
+- .cursorignore                 # index hygiene for Cursor
+
+> If any file path above is missing, ASK to create it rather than guessing.
+
+## Hard Rules (do NOT violate)
+- **Generation model is API-based** (e.g., OpenAI/Anthropic/etc.) pulled from env (`GEN_PROVIDER`, `GEN_MODEL`). Do not swap to local LLM unless asked.
+- Answer **only** from retrieved context. If insufficient context → return `"not_found"` status with helpful next steps.
+- Never fabricate endpoints or env vars. If unknown, read the code or ask to create.
+- Do not add Python to the `web` container. Python runs only in `api`.
+
+## RAG Contract
+- Retrieval: top_k = 8 (configurable), chunk_size ≈ 500–800 tokens, chunk_overlap 50–100. Preserve headings & source ids.
+- Rerank (if enabled): re-rank to top_3 using cross-encoder. If disabled, keep top_3 by similarity.
+- Prompting: Provide **only** the top 3 chunks to the generator. Include strict instructions:
+  - “Use only the provided context.”
+  - “Cite each factual sentence with [doc_id:section:line(s)] when possible.”
+  - “If not found in context, say: ‘I don’t have that in my knowledge base.’”
+- Post-verification: Re-check each sentence → mark as {supported|unsupported}. If unsupported, remove or flag.
+
+## API Surface (expected)
+- `POST /answer`  
+  - body: `{ "question": str, "n_results": int? }`  
+  - returns: `{ "answer": str, "citations": [ {id,title,loc}, ... ], "supported": bool, "used_chunks": int }`
+- `POST /ingest`  
+  - body: `{ "documents": [ {id, text, meta?} ] }`
+- `GET /health` → `{ "ok": true }`
+- (Optional) `POST /crawl` → orchestrates crawler -> ingest.
+
+> If an endpoint is not implemented, create the file under /app and wire to FastAPI with clear pydantic schemas.
+
+## Config (Environment)
+- CHROMA_PATH=/data/chroma
+- EMB_MODEL=sentence-transformers/all-MiniLM-L6-v2
+- RERANKER_MODEL=cross-encoder/ms-marco-MiniLM-L-6-v2 (optional)
+- GEN_PROVIDER=openai|anthropic|other
+- GEN_MODEL=gpt-4.1-mini (example)
+- GEN_API_KEY=***
+- TOP_K=8
+- TOP_N_CONTEXT=3
+- MAX_TOKENS=800
+- TEMPERATURE=0.2
+
+Validation lives in `/app/utils/env.py`. Fail fast if anything required is missing.
+
+## Docker / Compose
+- `api` builds from `python:3.12-slim` and exposes 8000.  
+- `web` is Alpine/nginx; **no Python here**.  
+- `redis`/`qdrant`/`chroma` per compose. Persist volumes under `/data`.
+
+## Coding Standards
+- Python 3.12, uvicorn + FastAPI.
+- Type hints everywhere; pydantic models for IO.
+- Use structured logs (json) with request-id.
+- Add unit tests for: retrieval, rerank, prompt assembly, verification.
+- Don’t overfit prompts; keep them short and explicit.
+
+## Acceptance Criteria for “High Fidelity”
+- ≥95% of factual sentences are marked “supported” during self-check.
+- Every answer returns at least one citation or “not_found”.
+- Measurable retrieval quality: Recall@3 on a small eval set ≥ target.
+
+## Common Pitfalls (avoid)
+- Running Python commands in `web` (Alpine) → not installed.
+- Import errors for `app.*` → ensure `WORKDIR /app` and `PYTHONPATH=/app`, and `app/__init__.py`.
+- Long, noisy prompts → hurts grounding; keep top-3 chunks max.
+
+## How to Ask Cursor for Help (examples)
+- “Add a `/answer` endpoint that calls retriever → reranker → generator and returns citations; follow contracts in .cursorrules.”
+- “Implement verification that tags each sentence with supporting chunk ids.”
+- “Refactor `retriever.py` to accept metadata filters (e.g., source=‘policy’, lang=‘he’).”

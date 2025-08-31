@@ -1,0 +1,314 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pharma-Tamar — בוט מידע</title>
+  <style>
+    :root{
+      --bg:#f7f8fb;--card:#ffffff;--brand:#1f6feb;--brand-d:#1557b0;--ok:#28a745;--warn:#ffb703;--text:#1b1f24;--muted:#6b7280;
+      --radius:16px;--shadow:0 10px 30px rgba(0,0,0,.06);
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial; background:var(--bg); color:var(--text);}
+    .wrap{display:flex;flex-direction:column; height:100vh;}
+    header{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--brand);color:#fff;box-shadow:0 2px 12px rgba(0,0,0,.08)}
+    header .title{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.2px}
+    header .title .dot{width:10px;height:10px;background:#7ee787;border-radius:50%;box-shadow:0 0 0 2px rgba(126,231,135,.35)}
+    header .actions{display:flex;gap:8px}
+    button{padding:10px 14px;border:0;border-radius:12px;font-weight:700;cursor:pointer;transition:transform .06s ease,background .2s}
+    button:active{transform:translateY(1px)}
+    .btn-brand{background:var(--brand);color:#fff}
+    .btn-brand:hover{background:var(--brand-d)}
+    .btn-contact{background:var(--ok);color:#fff}
+    main{flex:1;display:flex;flex-direction:column;gap:12px;padding:16px;overflow:auto}
+    .msg{max-width:85%;padding:12px 14px;border-radius:var(--radius);background:var(--card);box-shadow:var(--shadow);line-height:1.6;white-space:pre-wrap}
+    .me{align-self:flex-end;background:#e8f0fe}
+    .bot{align-self:flex-start}
+    .anno{align-self:center;background:#fff9e6;border:1px solid #ffe8a3;color:#8a6d1a}
+    .sources{margin-top:8px;font-size:.92rem;color:var(--muted)}
+    footer{position:sticky;bottom:0;background:var(--card);display:flex;gap:8px;padding:12px;border-top:1px solid #e5e7eb;box-shadow:0 -6px 20px rgba(0,0,0,.03)}
+    input[type=text]{flex:1;padding:12px 14px;border:1px solid #e5e7eb;border-radius:12px;font-size:1rem}
+    .spinner{width:18px;height:18px;border-radius:50%;border:2px solid #e5e7eb;border-top-color:var(--brand);animation:spin 1s linear infinite;display:inline-block;vertical-align:middle}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    @media (max-width:480px){.msg{max-width:100%}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="title">
+        <div class="dot" aria-hidden="true"></div>
+        <span>Pharma-Tamar — בוט מידע</span>
+      </div>
+      <div class="actions">
+        <button class="btn-contact" id="contact">שוחח עם נציג</button>
+      </div>
+    </header>
+    <main id="menu" style="flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:16px;">
+  <h2>שלום! במה נוכל לעזור?</h2>
+  <button class="btn-brand" onclick="selectTopic('shipping')">📦 משלוחים והזמנות</button>
+  <button class="btn-brand" onclick="selectTopic('dosage')">💊 מינונים ושימוש</button>
+  <button class="btn-brand" onclick="selectTopic('workshops')">🎯 סדנאות והדרכות</button>
+  </main>
+
+    <main id="chat" aria-live="polite" aria-busy="false"></main>
+
+    <footer>
+      <input id="q" type="text" placeholder="שאל/י על מוצר, שמן, תערובת או תכשיר…" autocomplete="off" />
+      <button class="btn-brand" id="send">שלח</button>
+    </footer>
+  </div>
+
+  <script>
+    const chat = document.getElementById('chat');
+    const q = document.getElementById('q');
+    const send = document.getElementById('send');
+    const contact = document.getElementById('contact');
+
+    let BEARER = localStorage.getItem('pt_bearer') || '';
+    let CONFIG = { whatsapp: '', email: '', ai_enabled: true, auth_required: false };
+
+    const SMALL_TALK = ["היי","הי","שלום","מה שלומך","הלו"];
+
+    // Quick replies
+    const quick = document.createElement('div');
+    quick.style.display='flex';
+    quick.style.gap='8px';
+    quick.style.flexWrap='wrap';
+    quick.style.margin='8px 0';
+    function chip(txt, on){
+      const b=document.createElement('button');b.className='btn-brand';b.textContent=txt;b.onclick=on;return b;
+    }
+    function mountQuick(){
+      quick.innerHTML='';
+      quick.appendChild(chip('שאל על מוצר', ()=>{ q.value='ספר לי על מוצר'; ask(); }));
+      quick.appendChild(chip('בדוק הזמנה', ()=>{ selectTopic('shipping'); }));
+      quick.appendChild(chip('שיחה עם נציג', ()=>{ addHandoffHint('שלום, אשמח לנציג.'); }));
+      chat.appendChild(quick); chat.scrollTop = chat.scrollHeight;
+    }
+
+    function loadHistory(){
+      try { return JSON.parse(localStorage.getItem('pt_history')||'[]'); } catch { return []; }
+    }
+    function saveTurn(userText, botText){
+      const hist = loadHistory();
+      hist.push(userText);
+      hist.push(botText);
+      localStorage.setItem('pt_history', JSON.stringify(hist.slice(-12))); // keep last 12 entries
+    }
+
+    function add(text, cls){
+      const d = document.createElement('div');
+      d.className = 'msg ' + cls;
+      d.textContent = text;
+      chat.appendChild(d);
+      chat.scrollTop = chat.scrollHeight;
+      return d;
+    }
+
+    function addBotWithSources(answer, sources){
+      const d = add(answer, 'bot');
+      if (Array.isArray(sources) && sources.length){
+        const s = document.createElement('div');
+        s.className = 'sources';
+        s.textContent = 'מקורות:';
+        const ul = document.createElement('ul');
+        ul.style.margin='6px 0 0'; ul.style.paddingInlineStart='20px';
+        sources.forEach(src=>{
+          const li = document.createElement('li');
+          li.textContent = typeof src === 'string' ? src : (src.friendly_title||src.source||'');
+          ul.appendChild(li);
+        });
+        s.appendChild(ul);
+        d.appendChild(s);
+      }
+    }
+
+    function addHandoffHint(prefill){
+      const d = document.createElement('div');
+      d.className = 'msg anno';
+      d.textContent = '🤝 נראה שכדאי לשוחח עם נציג כדי לוודא פרטים רגישים.';
+      const br = document.createElement('br');
+      const b = document.createElement('button');
+      b.className = 'btn-contact';
+      b.style.marginTop = '8px';
+      b.textContent = 'שוחח עם נציג';
+      b.onclick = ()=>openAgent(prefill);
+      d.appendChild(br);
+      d.appendChild(b);
+      chat.appendChild(d);
+      chat.scrollTop = chat.scrollHeight;
+    }
+
+    function setBusy(b){ chat.setAttribute('aria-busy', b? 'true':'false'); }
+
+    function openAgent(prefill){
+      const text = encodeURIComponent(prefill || 'שלום, אשמח לעזרה.');
+      if (CONFIG.whatsapp){ window.open(`https://wa.me/${CONFIG.whatsapp}?text=${text}`, '_blank'); return; }
+      if (CONFIG.email){ window.location.href = `mailto:${CONFIG.email}?subject=עזרה מהבוט&body=${text}`; return; }
+      alert('אין פרטי התקשרות לנציג מוגדרים.');
+    }
+
+    async function fetchConfig(){
+      try{
+        const r = await fetch('/api/config');
+        CONFIG = await r.json();
+        updateAiToggle();
+        if(CONFIG.auth_required && !BEARER){ promptBearer(); }
+      } catch {}
+    }
+
+    // AI toggle UI
+    const aiToggle = document.createElement('button');
+    aiToggle.className = 'btn-brand';
+    aiToggle.style.marginInlineStart='8px';
+    function updateAiToggle(){
+      aiToggle.textContent = CONFIG.ai_enabled? 'AI פעיל' : 'AI כבוי';
+      aiToggle.style.background = CONFIG.ai_enabled? 'var(--brand)' : '#6b7280';
+    }
+    aiToggle.onclick = async ()=>{
+      // Local toggle only; server lock controls enforcement
+      CONFIG.ai_enabled = !CONFIG.ai_enabled;
+      updateAiToggle();
+    };
+
+    function promptBearer(){
+      try{
+        const t = prompt('יש להזין אסימון Bearer (אם סופק):', '');
+        if(t){ BEARER = t.trim(); localStorage.setItem('pt_bearer', BEARER); }
+      }catch(e){}
+    }
+
+    async function ask(){
+      const text = q.value.trim();
+      if(!text) return;
+      add(text,'me');
+      q.value='';
+      const wait = add('טוען… ', 'bot');
+      const spin = document.createElement('span');
+      spin.className='spinner';
+      wait.appendChild(spin);
+      setBusy(true);
+      try{
+        // If AI disabled locally, do not call server; show fallback guidance
+        if(!CONFIG.ai_enabled){
+          wait.remove();
+          add('מצב AI כבוי כרגע. אפשר לפנות לנציג או להפעיל מחדש.', 'bot');
+          addHandoffHint('שלום, אשמח לעזרה.');
+          return;
+        }
+        const r = await fetch('/api/chat', {
+          method:'POST',
+          headers:{
+            'Content-Type':'application/json',
+            ...(BEARER? { 'Authorization': 'Bearer '+BEARER } : {})
+          },
+          body: JSON.stringify({ message:text, history: loadHistory() })
+        });
+        if(!r.ok){
+          let msg = 'שגיאת שרת ' + r.status;
+          try { const jr = await r.json(); if(jr && jr.detail) msg += ` — ${jr.detail}`; } catch {}
+          throw new Error(msg);
+        }
+        const j = await r.json();
+        wait.remove();
+        addBotWithSources(j.answer, j.sources);
+        saveTurn(text, j.answer||'');
+        if (j.handoff_recommended){
+          addHandoffHint('שאלה: '+text);
+        }
+      }catch(err){
+        wait.remove();
+        add(String(err && err.message ? err.message : 'אירעה שגיאה. נסה/י שוב מאוחר יותר.'), 'bot');
+        console.error(err);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    send.onclick = ask;
+    q.addEventListener('keydown', e=>{ if(e.key==='Enter') ask(); });
+    contact.onclick = ()=>openAgent('היי, אני באתר ורוצה עזרה.');
+    // mount AI toggle button in header actions if exists
+    (function mountHeaderToggle(){
+      try{
+        const hdr = document.querySelector('header .actions');
+        if(hdr){ hdr.appendChild(aiToggle); }
+      }catch(e){}
+    })();
+
+    fetchConfig();
+    let topic = null;
+
+function showChat(){
+  document.getElementById('menu').style.display = 'none';
+  document.getElementById('chat').style.display = 'flex';
+}
+
+function selectTopic(t){
+  topic = t;
+  if (topic === 'shipping'){
+    // טופס הזמנה
+    const d = add('בדיקת משלוח/הזמנה:\nנא להזין מספר הזמנה + טלפון או אימייל לאימות', 'bot');
+    const form = document.createElement('div');
+    form.className = 'msg me';
+    form.style.background = '#fff';
+    form.innerHTML = `
+      <div style="display:flex;flex-direction:column;gap:8px">
+        <input id="ord" type="text" placeholder="מספר הזמנה" />
+        <input id="tel" type="text" placeholder="טלפון (אופציונלי)" />
+        <input id="eml" type="text" placeholder="אימייל (אופציונלי)" />
+        <button class="btn-brand" id="chk">בדוק סטטוס</button>
+      </div>
+    `;
+    chat.appendChild(form);
+    chat.scrollTop = chat.scrollHeight;
+    showChat();
+
+    form.querySelector('#chk').onclick = async ()=>{
+      const order_id = form.querySelector('#ord').value.trim();
+      const phone = form.querySelector('#tel').value.trim();
+      const email = form.querySelector('#eml').value.trim();
+      if(!order_id){ add('נא להזין מספר הזמנה', 'bot'); return; }
+      const wait = add('בודק סטטוס הזמנה…', 'bot');
+      try{
+        const r = await fetch('/api/shipping/query', {
+          method:'POST',
+          headers: { 'Content-Type':'application/json' },
+          body: JSON.stringify({ order_id, phone: phone||null, email: email||null })
+        });
+        const j = await r.json();
+        wait.remove();
+        if(!j.found){
+          add(j.message || 'לא נמצאה הזמנה תואמת.', 'bot');
+          return;
+        }
+        let txt = `פרטי הזמנה ${j.order_id}\nמצב: ${j.status || '-'}\nמוביל: ${j.carrier || '-'}\nמספר מעקב: ${j.tracking_number || '-'}\nETA: ${j.eta || '-'}\nעודכן לאחרונה: ${j.last_update || '-'}`;
+        if(Array.isArray(j.items) && j.items.length){
+          txt += `\nפריטים:\n` + j.items.map(it=>`• ${it.name} (SKU: ${it.sku}) × ${it.qty}`).join('\n');
+        }
+        add(txt, 'bot');
+      }catch(e){
+        wait.remove();
+        add('שגיאה בבדיקת ההזמנה. נסה/י שוב מאוחר יותר.', 'bot');
+      }
+    };
+  } else {
+    showChat();
+    mountQuick();
+    add('שלום! איך אפשר לעזור?', 'bot');
+  }
+}
+
+// Parse topic from query string and trigger selection or open chat
+try{
+  const u = new URL(window.location.href);
+  const t = u.searchParams.get('topic');
+  if(t){ selectTopic(t); }
+}catch(e){}
+
+  </script>
+</body>
+</html>

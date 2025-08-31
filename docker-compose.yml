@@ -1,0 +1,44 @@
+services:
+  api:
+    build: .
+    container_name: pharma_tamar_chatbot
+    env_file: .env
+    environment:
+      - REDIS_URL=redis://redis:6379
+      - PYTHONPATH=/app
+      - CHROMA_PATH=/data/chroma
+    expose:
+      - "8000"
+    working_dir: /app
+    volumes:
+      - ./:/app
+      - ./.data:/data
+      - ./public:/app/public
+
+    # חשוב: להריץ דרך python -m uvicorn
+    command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    # נועל ארכיטקטורה כדי למנוע mismatch (שנה ל-linux/arm64 אם צריך)
+    platform: "${DOCKER_PLATFORM:-linux/amd64}"
+
+  web:
+    image: nginx:alpine
+    container_name: pharma_tamar_web
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+    volumes:
+      - ./public:/usr/share/nginx/html:ro
+      - ./infra/nginx.conf:/etc/nginx/nginx.conf:ro
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: pharma_tamar_redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - ./data/redis:/data
+    expose:
+      - "6379"
+    restart: unless-stopped

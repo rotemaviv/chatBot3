@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+
+    <title>Pharma‑Tamar Bot</title>
+    <meta name="description" content="בוט ארגוני בעברית עם RAG, ניתוב לנציג ושכבת משלוחים." />
+    <meta name="theme-color" content="#0f172a" />
+    <meta name="color-scheme" content="light dark" />
+
+    <!-- Open Graph -->
+    <meta property="og:title" content="Pharma‑Tamar — בוט ארגוני" />
+    <meta property="og:description" content="בוט ארגוני בעברית עם RAG, ניתוב לנציג ושכבת משלוחים." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="/" />
+    <meta property="og:image" content="/public/og-image.png" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Pharma‑Tamar — בוט ארגוני" />
+    <meta name="twitter:description" content="בוט ארגוני בעברית עם RAG, ניתוב לנציג ושכבת משלוחים." />
+    <meta name="twitter:image" content="/public/og-image.png" />
+
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="canonical" href="/" />
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+    <style>
+      :root {
+        --accent: #2563eb;
+        --bg: #0b1020;
+        --bg-soft: #0f172a;
+        --text: #e5e7eb;
+        --muted: #94a3b8;
+        --card: #111827;
+        --ring: #334155;
+        --success: #10b981;
+        --warning: #f59e0b;
+        --danger: #ef4444;
+      }
+
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+        background: var(--bg);
+        color: var(--text);
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+      }
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+
+      .container {
+        width: 100%;
+        max-width: 1120px;
+        padding: 0 24px;
+        margin: 0 auto;
+      }
+
+      header {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        backdrop-filter: saturate(180%) blur(8px);
+        background: color-mix(in oklab, var(--bg-soft) 75%, transparent);
+        border-bottom: 1px solid var(--ring);
+      }
+      .nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        height: 64px;
+      }
+      .brand {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 700;
+        letter-spacing: 0.2px;
+      }
+      .brand .dot { color: var(--accent); }
+      .actions { display: flex; gap: 12px; align-items: center; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 14px;
+        border-radius: 10px;
+        border: 1px solid var(--ring);
+        color: var(--text);
+        background: linear-gradient(180deg, color-mix(in oklab, var(--card) 70%, transparent), color-mix(in oklab, var(--card) 85%, transparent));
+        box-shadow: 0 1px 0 rgba(255,255,255,0.06) inset, 0 1px 8px rgba(2,6,23,0.3);
+      }
+      .btn.primary {
+        background: linear-gradient(180deg, color-mix(in oklab, var(--accent) 55%, transparent), color-mix(in oklab, var(--accent) 70%, black));
+        border-color: color-mix(in oklab, var(--accent) 70%, black);
+      }
+
+      main { padding: 40px 0 80px; }
+      .hero {
+        padding: 56px 0 24px;
+        text-align: center;
+      }
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 10px;
+        font-size: 12px;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        color: var(--muted);
+        border: 1px solid var(--ring);
+        border-radius: 999px;
+        background: color-mix(in oklab, var(--card) 65%, transparent);
+      }
+      h1 {
+        margin: 16px 0 12px;
+        font-size: clamp(28px, 3.4vw, 44px);
+        line-height: 1.1;
+      }
+      .lead {
+        margin: 0 auto;
+        max-width: 720px;
+        font-size: 18px;
+        color: var(--muted);
+      }
+      .cta { margin-top: 22px; display: flex; gap: 12px; justify-content: center; }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 16px;
+        margin-top: 40px;
+      }
+      .card {
+        grid-column: span 6;
+        border: 1px solid var(--ring);
+        border-radius: 14px;
+        background: linear-gradient(180deg, color-mix(in oklab, var(--card) 70%, transparent), color-mix(in oklab, var(--card) 85%, transparent));
+        padding: 18px;
+        transition: transform .12s ease;
+      }
+      .card:hover { transform: translateY(-2px); }
+      .card h3 { margin: 6px 0 6px; font-size: 18px; }
+      .card p { margin: 0; color: var(--muted); }
+
+      @media (max-width: 900px) {
+        .card { grid-column: span 12; }
+        .nav { height: 56px; }
+      }
+
+      /* Placeholder area for the future embedded chat UI */
+      #chat-widget-shell {
+        margin-top: 48px;
+        border: 1px dashed var(--ring);
+        border-radius: 14px;
+        padding: 16px;
+        background: color-mix(in oklab, var(--card) 60%, transparent);
+      }
+
+      footer {
+        border-top: 1px solid var(--ring);
+        padding: 24px 0 40px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>
+      <div style="background:#fee2e2;color:#7f1d1d;padding:12px 0;text-align:center;">
+        JavaScript is disabled. Some features may not work as expected.
+      </div>
+    </noscript>
+
+    <header>
+      <div class="container nav" role="navigation" aria-label="Main">
+        <a href="/" class="brand" aria-label="Homepage">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="2" opacity="0.35" />
+            <circle cx="12" cy="12" r="5" fill="currentColor" />
+          </svg>
+          <span>Pharma‑Tamar<span class="dot">.</span>Bot</span>
+        </a>
+        <div class="actions">
+          <a class="btn" href="/embed_snippet.html">הטמעה</a>
+          <a class="btn" href="/chat.html">פתח צ׳אט</a>
+          <button class="btn" id="theme-toggle" aria-label="Toggle theme">ערכת צבעים</button>
+          <a class="btn primary" href="#get-started">התחלה מהירה</a>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="container hero">
+        <span class="eyebrow">עברי • RAG • תוסף למשלוחים</span>
+        <h1>שיחות חכמות על תכני Pharma‑Tamar</h1>
+        <p class="lead">שאילתות מדויקות עם ציטוט מקורות, ניתוב אוטומטי לנציג במקרים רגישים, ואינטגרציה לבדיקה מהירה של סטטוס הזמנה.</p>
+        <div class="cta" id="get-started">
+          <a class="btn primary" href="/chat.html">נסו את הצ׳אט</a>
+          <a class="btn" href="/embed_snippet.html">קטע הטמעה</a>
+        </div>
+      </section>
+
+      <section class="container">
+        <div class="grid" aria-label="תפריט ראשי">
+          <a class="card" href="/chat.html?topic=product" aria-labelledby="tile-product">
+            <h3 id="tile-product">מידע על מוצר/עלון</h3>
+            <p>שאלו על רכיבים, שימושים והפניות למקור. הבוט מציג ציטוטים.</p>
+          </a>
+          <a class="card" href="/chat.html?topic=shipping" aria-labelledby="tile-shipping">
+            <h3 id="tile-shipping">בדיקת סטטוס הזמנה</h3>
+            <p>הזינו מספר הזמנה + אימות קצר וקבלו סטטוס ומשלוח.</p>
+          </a>
+          <a class="card" href="/chat.html?topic=general" aria-labelledby="tile-general">
+            <h3 id="tile-general">שאלה כללית</h3>
+            <p>מידע כללי, שאלות תפעוליות ועוד. עברית מלאה וקריאה.</p>
+          </a>
+          <a class="card" href="/chat.html?topic=agent" aria-labelledby="tile-agent">
+            <h3 id="tile-agent">שיחה עם נציג</h3>
+            <p>מקרים רגישים? ניתוב חכם לנציג ב‑WhatsApp/Email.</p>
+          </a>
+        </div>
+
+        <div id="chat-widget-shell" aria-live="polite">
+          <strong>מקום לווידג׳ט צ׳אט עתידי</strong>
+          <p style="margin:6px 0 0;color:var(--muted)">כאן ניתן יהיה להטמיע צ׳אט מוטמע. לניסוי מלא‑מסך, עברו ל‑<a href="/chat.html">chat.html</a>.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="container" role="contentinfo">
+        <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+          <span>© <span id="year"></span> Pharma‑Tamar</span>
+          <span>
+            <a href="#">תנאי שימוש</a>
+            <span aria-hidden="true"> · </span>
+            <a href="/embed_snippet.html">הטמעה</a>
+            <span aria-hidden="true"> · </span>
+            <a href="#" id="report-issue">דיווח על תקלה</a>
+          </span>
+        </div>
+      </div>
+    </footer>
+
+    <script>
+      // Year
+      document.getElementById('year').textContent = new Date().getFullYear().toString();
+
+      // Theme toggle with prefers-color-scheme fallback
+      const themeToggleButton = document.getElementById('theme-toggle');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const savedTheme = localStorage.getItem('theme');
+
+      function applyTheme(theme) {
+        document.documentElement.dataset.theme = theme;
+        if (theme === 'light') {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#ffffff');
+        } else {
+          document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0f172a');
+        }
+      }
+
+      applyTheme(savedTheme || (prefersDark ? 'dark' : 'dark'));
+      themeToggleButton.addEventListener('click', () => {
+        const next = (document.documentElement.dataset.theme === 'dark') ? 'light' : 'dark';
+        localStorage.setItem('theme', next);
+        applyTheme(next);
+      });
+
+      // Service worker registration (optional upgrade path)
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/sw.js').catch(() => { /* no-op */ });
+        });
+      }
+
+      // Placeholder: analytics hook (swap with real provider)
+      window.__track = function(eventName, payload) {
+        if (window.location.hostname === 'localhost') {
+          console.debug('[analytics]', eventName, payload);
+        }
+      };
+
+      // Example navigation hooks
+      document.getElementById('report-issue').addEventListener('click', (e) => {
+        e.preventDefault();
+        const body = encodeURIComponent('Describe the issue here. Logs, steps, and expected behavior.');
+        const url = 'https://github.com/your-org/your-repo/issues/new?title=' + encodeURIComponent('Issue: ') + '&body=' + body;
+        window.open(url, '_blank');
+      });
+
+      // Lazy-mount future chat widget (example placeholder)
+      const chatShell = document.getElementById('chat-widget-shell');
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            // Future: dynamically import chat widget and mount inside chatShell
+            observer.disconnect();
+          }
+        });
+      }, { rootMargin: '200px' });
+      observer.observe(chatShell);
+    </script>
+  </body>
+  </html>
+
+

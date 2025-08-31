@@ -1,0 +1,2 @@
+order_id,customer_name,phone,email,status,carrier,tracking_number,eta,last_update,items_json,warehouse,notes
+12345,דנה כהן,0501234567,dana@example.com,shipped,DHL,JD0145000123,2025-08-20,2025-08-13,"[{""sku"":""OIL-ENERGY"",""name"":""תערובת אנרג'י"",""qty"":1}]",מרכז,""
